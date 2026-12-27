@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+model User {
+  id                    String        @id @default(cuid())
+  name                  String        @db.VarChar(80)
+  email                 String        @unique @db.VarChar(254)
+  passwordHash          String
+  currency              String        @default("CLP") @db.VarChar(3)
+  theme                 String        @default("light") @db.VarChar(10)
+  avatarUrl             String?       @db.VarChar(2048)
+  resetPasswordTokenHash String?
+  resetPasswordExpires  DateTime?
+  tokenVersion          Int           @default(0)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  transactions          Transaction[]
+  budgets               Budget[]
+  savingsGoals          SavingsGoal[]
+
+  @@index([createdAt])
+}
+
+model Category {
+  id           String          @id @default(cuid())
+  name         String          @db.VarChar(40)
+  type         TransactionType
+  sortOrder    Int             @default(0)
+  transactions Transaction[]
+  budgets      Budget[]
+
+  @@unique([name, type])
+  @@index([type, sortOrder])
+}
+
+model Transaction {
+  id          String          @id @default(cuid())
+  amount      Decimal         @db.Decimal(14, 2)
+  type        TransactionType
+  description String?         @db.VarChar(240)
+  date        DateTime        @db.Date
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  userId      String
+  categoryId  String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([userId, date])
+  @@index([userId, type, date])
+  @@index([categoryId, date])
+}
+
+model Budget {
+  id         String   @id @default(cuid())
+  limit      Decimal  @db.Decimal(14, 2)
+  periodStart DateTime @db.Date
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  userId     String
+  categoryId String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, categoryId, periodStart])
+  @@index([userId, periodStart])
+}
+
+model SavingsGoal {
+  id            String    @id @default(cuid())
+  name          String    @db.VarChar(80)
+  description   String?   @db.VarChar(240)
+  targetAmount  Decimal   @db.Decimal(14, 2)
+  currentAmount Decimal   @default(0) @db.Decimal(14, 2)
+  deadline      DateTime? @db.Date
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, deadline])
+}
